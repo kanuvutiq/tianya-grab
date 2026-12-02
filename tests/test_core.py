@@ -127,6 +127,63 @@ def test_archive_thread_not_found():
           "not_found")
 
 
+def test_extract_outlinks():
+    outlinks = tianyacore.extract_outlinks([
+        "check this out https://example.com/cool-thing",
+        "nothing here", None,
+        "my own site https://www.tianya.net/bbs/content-1.html shouldn't count",
+        "duplicate https://example.com/cool-thing again",
+    ])
+    assert outlinks == ["https://example.com/cool-thing"]
+    print("test_core: extract_outlinks keeps real external links, drops "
+          "tianya.net links, and dedupes")
+
+
+def test_extract_outlinks_survives_an_unparseable_url_shaped_string():
+    """A real, confirmed live crash found on this warrior family's
+    newsmth-grab sibling: urlsplit() can raise ValueError ('Invalid IPv6
+    URL') on some URL-shaped substring instead of just finding no
+    hostname. One bad match must not swallow the good match right after
+    it either."""
+    outlinks = tianyacore.extract_outlinks([
+        "bad http://example.com·[FROM: 1.2.3.4] but good "
+        "https://real.example/x",
+    ])
+    assert outlinks == ["https://real.example/x"]
+    print("test_core: extract_outlinks skips an unparseable URL-shaped "
+          "string instead of crashing, and still finds the good link "
+          "after it")
+
+
+def test_archive_thread_collects_and_writes_outlinks():
+    def fake_http_get(url, **kw):
+        if "page=1" in url:
+            return _fake_response(200, json.dumps({
+                "status": "success",
+                "post": {"title": "Test Thread", "author": "testauthor",
+                        "postTime": "2026-01-01 00:00:00", "clickCount": 1,
+                        "content": "OP mentions https://example.com/real-outlink"},
+                "replies": {"data": [], "pagination": {
+                    "totalCount": 0, "totalPages": 1, "currentPage": 1,
+                    "pageSize": 1}},
+            }))
+        raise AssertionError("unexpected request: %s" % url)
+
+    real = tianyacore.http_get
+    tianyacore.http_get = fake_http_get
+    tmp = tempfile.mkdtemp()
+    try:
+        rec = tianyacore.archive_thread(999, out_dir=tmp, warc=None, delay=0,
+                                        log=lambda *_: None, per_page=1)
+    finally:
+        tianyacore.http_get = real
+    assert rec["outlinks"] == ["https://example.com/real-outlink"]
+    sidecar = os.path.join(tmp, "thread_999.outlinks.txt")
+    assert open(sidecar).read() == "https://example.com/real-outlink\n"
+    print("test_core: archive_thread collects outlinks from the OP and "
+          "reply content, writing a sidecar file when any are found")
+
+
 def test_archive_board_success():
     def fake_http_get(url, **kw):
         return _fake_response(200, FAKE_BOARD_LISTING)
@@ -213,6 +270,9 @@ def test_warc_output_shape():
 def main():
     test_archive_thread_success_paginates_replies()
     test_archive_thread_not_found()
+    test_extract_outlinks()
+    test_extract_outlinks_survives_an_unparseable_url_shaped_string()
+    test_archive_thread_collects_and_writes_outlinks()
     test_archive_board_success()
     test_archive_board_currently_empty_is_not_an_error()
     test_fetch_index_main()

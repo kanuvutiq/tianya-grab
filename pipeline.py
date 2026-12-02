@@ -84,6 +84,14 @@ MULTI_ITEM_SIZE = 20
 
 DELAY = float(os.environ.get("TY_DELAY", "1.0"))
 
+# Entirely optional, off by default: ArchiveTeam's real, live, automated path
+# for feeding a grab's discovered outlinks into the separate URLs project
+# (tracker `urls`; NOT the unrelated URLTeam project). This project has no
+# such key of its own -- an operator running this pipeline as part of a
+# coordinated URLs-project effort would set this to THAT project's real key.
+# NEVER set this to another project's real key.
+URLS_BACKFEED_KEY = os.environ.get("TY_URLS_BACKFEED_KEY") or None
+
 try:
     import zstandard                                       # noqa: F401
     ZSTD_DICT, ZSTD_DICT_ID = fetch_zstd_dict_meta(TRACKER_ID)
@@ -177,7 +185,8 @@ def _result_summary(d):
                "author": rec.get("author"), "click_count": rec.get("click_count"),
                "reply_count": len(rec.get("replies") or []),
                "pages_fetched": rec.get("pages_fetched"),
-               "total_pages": rec.get("total_pages")}
+               "total_pages": rec.get("total_pages"),
+               "outlinks": rec.get("outlinks") or []}
     return {"name": d["name"], "id": rec["id"], "board_name": rec.get("board_name"),
            "threads_listed": len(rec.get("thread_ids") or [])}
 
@@ -211,8 +220,8 @@ class ArchiveItem(SimpleTask):
                 try:
                     if sub["type"] == "thread":
                         rec = tianyacore.archive_thread(
-                            sub["id"], warc=warc, delay=0.3,
-                            log=item.log_output)
+                            sub["id"], out_dir=item["item_dir"], warc=warc,
+                            delay=0.3, log=item.log_output)
                     else:
                         rec = tianyacore.archive_board(
                             sub["id"], warc=warc, delay=0.3,
@@ -248,6 +257,18 @@ class ArchiveItem(SimpleTask):
                 fh.write("%s\n" % name)
         item["bad_items"] = [b[0] for b in bad]
         item["bad_item_reasons"] = dict(bad)
+
+        if URLS_BACKFEED_KEY:
+            all_outlinks = []
+            seen_outlinks = set()
+            for d in done:
+                for url in (d["record"].get("outlinks") or []):
+                    if url not in seen_outlinks:
+                        seen_outlinks.add(url)
+                        all_outlinks.append(url)
+            if all_outlinks:
+                submit_backfeed(all_outlinks, URLS_BACKFEED_KEY,
+                               log=item.log_output)
 
         with open("%(item_dir)s/%(warc_file_base)s_data.txt" % item, "w",
                   encoding="utf-8") as fh:

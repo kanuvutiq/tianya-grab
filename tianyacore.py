@@ -82,6 +82,8 @@ convention this warrior family's tieba-grab sibling follows for its own
 protobuf API, just JSON here instead).
 """
 import json
+import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -91,6 +93,8 @@ import warcutil
 
 BASE = "https://www.tianya.net"
 UA = "Mozilla/5.0 (X11; Linux x86_64; rv:124.0) Gecko/20100101 Firefox/124.0"
+_INTERNAL_DOMAINS = ("tianya.net",)
+_OUTLINK_RE = re.compile(r'https?://[^\s<>"\')\]]+')
 
 # The real board ids/aliases this project could find, read directly out of
 # the site's own router JS bundle (a hardcoded menu, not an API response) --
@@ -159,16 +163,63 @@ def _record(warc, rtype, url, body, hdrs, ctype="application/json; charset=utf-8
                              request_headers=hdrs.get("__request_headers__"))
 
 
-def archive_thread(post_id, warc=None, delay=0.0, log=print, per_page=50,
-                   max_pages=200):
+def extract_outlinks(texts):
+    """Same convention as this warrior family's tstorage.info/bowlroll.net/
+    deviantart.com siblings: external links found in whatever free text a
+    page exposes -- candidates for ArchiveTeam's URLs project (tracker
+    `urls`; NOT the unrelated URLTeam project). Collected only; getting
+    them INTO that project automatically needs a project-specific backfeed
+    key this project doesn't have -- see warcutil.submit_backfeed's
+    docstring and pipeline.py's TIANYA_URLS_BACKFEED_KEY."""
+    seen, out = set(), []
+    for text in texts:
+        if not text:
+            continue
+        for url in _OUTLINK_RE.findall(text):
+            url = url.rstrip(").,;:!?’'\"")
+            # A real, confirmed live crash found on this warrior family's
+            # newsmth-grab sibling: some real free text produces a
+            # URL-shaped substring urlsplit() raises ValueError on
+            # ("Invalid IPv6 URL") rather than just finding no hostname.
+            # Never let failing to extract one outlink abort the whole
+            # archive.
+            try:
+                host = (urllib.parse.urlsplit(url).hostname or "").lower()
+            except ValueError:
+                continue
+            if not host or any(host == d or host.endswith("." + d)
+                              for d in _INTERNAL_DOMAINS):
+                continue
+            if url not in seen:
+                seen.add(url)
+                out.append(url)
+    return out
+
+
+def write_outlinks_sidecar(page_url, outlinks, out_dir, name_prefix, warc):
+    if not outlinks:
+        return
+    path = os.path.join(out_dir, name_prefix + ".outlinks.txt")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(outlinks) + "\n")
+    if warc:
+        body = ("\n".join(outlinks) + "\n").encode("utf-8")
+        warc.write_record("resource", page_url + "#outlinks.txt", body,
+                          "text/plain")
+
+
+def archive_thread(post_id, out_dir=None, warc=None, delay=0.0, log=print,
+                   per_page=50, max_pages=200):
     """Archive one thread: its OP (title, author, post time, click count,
     full content) and every page of replies. Each page fetched is its own
     real HTTP transaction, written to the WARC as-is (raw JSON, no
     reformatting)."""
     rec = {"id": post_id, "status": None, "title": None, "author": None,
           "post_time": None, "click_count": None, "content": None,
-          "replies": [], "pages_fetched": 0, "total_pages": None}
-    url = "%s/api/bbs_post?postId=%s&page=1&perPage=%d" % (BASE, post_id, per_page)
+          "replies": [], "pages_fetched": 0, "total_pages": None,
+          "outlinks": []}
+    page_url = "%s/api/bbs_post?postId=%s&page=1&perPage=%d" % (BASE, post_id, per_page)
+    url = page_url
     status, body, hdrs = http_get(url)
     _record(warc, "response", url, body, hdrs)
     if status == 404:
@@ -222,6 +273,12 @@ def archive_thread(post_id, warc=None, delay=0.0, log=print, per_page=50,
         rec["replies"].extend(page_replies)
         rec["pages_fetched"] += 1
         page += 1
+
+    texts = [rec["content"]] + [r.get("content") for r in rec["replies"]]
+    rec["outlinks"] = extract_outlinks(texts)
+    if out_dir:
+        write_outlinks_sidecar(page_url, rec["outlinks"], out_dir,
+                              "thread_%s" % post_id, warc)
 
     rec["status"] = ("archived_partial" if rec["pages_fetched"] < total_pages
                      else "archived")
