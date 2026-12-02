@@ -138,18 +138,26 @@ as `tianyacore.py`'s own module docstring describes. The resulting WARC
 output was confirmed to carry proper response/request record pairs for
 every real HTTP transaction via `warcio`'s own `ArchiveIterator`.
 
-**Not yet done, stated plainly**: the actual ArchiveTeam Warrior
-appliance (`run-warrior3`) has not been run end-to-end against this
-project (unlike this family's bowlroll.net/tstorage.info/gaia-grab/
-tieba-grab siblings, where that was done).
+**The actual, unmodified ArchiveTeam Warrior appliance (`run-warrior3`)
+was run against this project, live, end to end** -- the same standard
+this warrior family's bowlroll.net/tstorage.info/gaia-grab/tieba-grab
+siblings' SUBMISSION.md documents, reusing the exact same mock-tracker/
+real-rsync-daemon harness (implementing the real protocol read directly
+from `seesaw/tracker.py`). Only those AT-infrastructure endpoints were
+mocked; the live tianya.net site was left completely untouched. Result:
+registered, archived a real thread (`12494447`, the opening thread of
+《明朝那些事儿》) and a real board listing (`1100`), uploaded valid WARCs
+via the real rsync daemon under the correct naming convention, got a
+tracker `done` confirmation for both. The WARCs pass `warcio check`.
+(This round also caught and fixed a real, separate bug: the WARC's own
+`software` field had been copied from a template and still said
+`tstorage-grab`.)
 
 ## 6. Still open
 
 * **No real tracker, channel, or project id.** `tianya-items`' output is
   a seed file an ArchiveTeam admin would need to load into a real
   tracker queue.
-* **`run-warrior3` end-to-end validation** (see §5) has not been done yet
-  for this specific project.
 * **Discovery is a real lower bound, not a census** (see §4) -- the
   entire point of this project existing now is to start capturing this
   restoration as it grows, not to wait for it to be complete.
