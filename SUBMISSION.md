@@ -115,8 +115,8 @@ pattern.
 ## 5. Test status
 
 ```
-$ python3 tests/test_core.py      # 6 test functions, all pass
-$ python3 tests/test_pipeline.py  # 7 test functions, all pass
+$ python3 tests/test_core.py      # 9 test functions, all pass
+$ python3 tests/test_pipeline.py  # 8 test functions, all pass
 ```
 
 (`tianya-items` has its own `tests/test_items.py`, 5 test functions, all
@@ -152,6 +152,21 @@ tracker `done` confirmation for both. The WARCs pass `warcio check`.
 (This round also caught and fixed a real, separate bug: the WARC's own
 `software` field had been copied from a template and still said
 `tstorage-grab`.)
+
+**Outlink extraction/backfeed added after this round of validation**,
+matching every one of this warrior family's older siblings: the OP and
+every reply's content are now scanned for external links
+(`tianyacore.extract_outlinks()`), written to a WARC `resource`
+record/sidecar file, and optionally fed live into ArchiveTeam's URLs
+project via `warcutil.submit_backfeed()` when an operator sets
+`TY_URLS_BACKFEED_KEY` (off by default, same convention as README.md
+documents; this pipeline had no such key defined at all before this
+addition). This project's own implementation already includes a fix for
+a real bug a sibling project (`newsmth-grab`) surfaced while adding the
+identical feature: `urlsplit()` can raise `ValueError` ("Invalid IPv6
+URL") on some real URL-shaped text instead of just finding no hostname,
+which would otherwise crash the whole archive call -- guarded against
+here from the start, with a regression test.
 
 ## 6. Still open
 
