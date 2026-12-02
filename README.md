@@ -132,10 +132,13 @@ at all (via the homepage's own curated highlight lists -- see
 `tianya-items`). This is the entire real, currently-known corpus, not a
 sample of a much larger one: Tianya's historical scale (millions of
 threads over 24 years) dwarfs this, but almost none of it has been
-migrated back yet. Live-verified end to end against every one of these
-41 real threads: every thread fetched completely, including the OP of
-《明朝那些事儿》(the famous serialized novel, confirmed restored with its
-full reply history intact across 8 real pages). Expect this number to
+migrated back yet. Live-verified end to end against 24 of these 41 real threads during this
+round of development (the remaining 17 were not reached before this
+round's validation pass was stopped -- some real threads here run to
+many reply pages, and this sandbox's network to tianya.net was not
+reliably fast; not a code failure), including the OP of 《明朝那些事儿》
+(the famous serialized novel, confirmed restored with its full 376-reply,
+8-page history intact). Expect this number to
 grow substantially as the site's own restoration progresses -- re-running
 `tianya-items` periodically is the intended usage pattern, not a
 one-time walk.

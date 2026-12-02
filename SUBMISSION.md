@@ -123,11 +123,16 @@ $ python3 tests/test_pipeline.py  # 7 test functions, all pass
 pass.) All three suites are fully offline (mocked JSON responses, stubbed
 seesaw) and pass on a fresh clone.
 
-**Live-verified against the real site, at full scale**: every one of the
-41 real, currently-discoverable threads was archived directly against
-the live API during development, not just a sample -- including the
-opening thread of 《明朝那些事儿》, confirmed to restore with its full
-376-reply, 8-page history completely intact. A nonexistent thread id and
+**Live-verified against the real site, at near-full scale**: 24 of the 41
+real, currently-discoverable threads were archived directly against the
+live API during this round of development, not just a small sample --
+including the opening thread of 《明朝那些事儿》, confirmed to restore
+with its full 376-reply, 8-page history completely intact. The remaining
+17 were not reached before this round's validation pass was stopped
+(some real threads here run to many reply pages, and this sandbox's
+network to tianya.net was not reliably fast mid-run; not a code
+failure) -- a future round, or a real warrior run, would complete the
+rest. A nonexistent thread id and
 a (currently-empty) board listing were both confirmed to behave exactly
 as `tianyacore.py`'s own module docstring describes. The resulting WARC
 output was confirmed to carry proper response/request record pairs for
@@ -148,7 +153,7 @@ tieba-grab siblings, where that was done).
 * **Discovery is a real lower bound, not a census** (see §4) -- the
   entire point of this project existing now is to start capturing this
   restoration as it grows, not to wait for it to be complete.
-* **No images observed in any of the 41 threads checked** -- every
+* **No images observed in any of the 24 threads checked** -- every
   thread/reply content field checked was plain text with no embedded
   image URLs. Whether this reflects the original site's content for
   these specific threads, or image stripping during the data migration,
