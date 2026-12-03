@@ -79,7 +79,7 @@ VERSION = "20261202.01"
 USER_AGENT = tianyacore.UA
 OPERATOR = "Archive Team"
 TRACKER_ID = "tianya"
-TRACKER_HOST = "legacy-api.arpa.li"
+TRACKER_HOST = "v1.api.tracker.archiveteam.org"
 MULTI_ITEM_SIZE = 20
 
 DELAY = float(os.environ.get("TY_DELAY", "1.0"))
