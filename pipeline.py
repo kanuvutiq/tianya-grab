@@ -79,7 +79,7 @@ VERSION = "20261202.01"
 USER_AGENT = tianyacore.UA
 OPERATOR = "Archive Team"
 TRACKER_ID = "tianya"
-TRACKER_HOST = "v1.api.tracker.archiveteam.org"
+TRACKER_HOST = "legacy-api.arpa.li"
 MULTI_ITEM_SIZE = 20
 
 DELAY = float(os.environ.get("TY_DELAY", "1.0"))
@@ -207,10 +207,11 @@ class ArchiveItem(SimpleTask):
                           extra_fields={
                               "operator": OPERATOR,
                               "http-header-user-agent": USER_AGENT,
-                              "tianya-dld-script-version": VERSION,
-                              "tianya-item":
+                              "x-wget-at-project-version": VERSION,
+                              "x-wget-at-project-name": TRACKER_ID,
+                              "x-wget-at-project-item-name":
                                   item["item_name"].replace("\0", " ")[:200],
-                              "tianya-item-count": str(item["item_count"]),
+                              "x-wget-at-project-item-count": str(item["item_count"]),
                               "archiver": SOFTWARE,
                           })
         started = time.time()
